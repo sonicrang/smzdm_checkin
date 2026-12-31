@@ -1,31 +1,64 @@
-name: "SMZDM Checkin"
+name: SMZDM Checkin
 
 on:
-  push:
-    # branches: [ main ]
-  pull_request:
-    branches: [ main ]
   schedule:
-    - cron: '5 0 * * *'
-  watch:
-    types: [started]
+    - cron: '23 0 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smzdm-checkin
+  cancel-in-progress: false
 
 jobs:
-  checks:
+  checkin:
     name: run
     runs-on: ubuntu-latest
+    env:
+      SMZDM_COOKIE: ${{ secrets.SMZDM_COOKIE }}
+      SMZDM_SK: ${{ secrets.SMZDM_SK }}
+      SMZDM_USERS: ${{ secrets.SMZDM_USERS }}
+      SMZDM_BARK_PUSH: ${{ secrets.SMZDM_BARK_PUSH }}
+      SMZDM_FEISHU_WEBHOOK: ${{ secrets.SMZDM_FEISHU_WEBHOOK }}
+      SMZDM_FEISHU_SECRET: ${{ secrets.SMZDM_FEISHU_SECRET }}
+      SMZDM_DINGTALK_WEBHOOK: ${{ secrets.SMZDM_DINGTALK_WEBHOOK }}
+      SMZDM_DINGTALK_SECRET: ${{ secrets.SMZDM_DINGTALK_SECRET }}
+      SMZDM_WECOM_WEBHOOK: ${{ secrets.SMZDM_WECOM_WEBHOOK }}
+      SMZDM_PUSH_PLUS_TOKEN: ${{ secrets.SMZDM_PUSH_PLUS_TOKEN }}
+      SMZDM_SC_KEY: ${{ secrets.SMZDM_SC_KEY }}
+      SMZDM_TG_BOT_TOKEN: ${{ secrets.SMZDM_TG_BOT_TOKEN }}
+      SMZDM_TG_USER_ID: ${{ secrets.SMZDM_TG_USER_ID }}
+      SMZDM_TG_API_BASE: ${{ secrets.SMZDM_TG_API_BASE }}
+      SMZDM_ENABLE_FOLLOW_TASKS: "true"
+      SMZDM_ENABLE_TESTING_TASKS: "false"
+      SMZDM_ENABLE_ACTIVITY_REWARD_CLAIMS: "true"
+      SMZDM_TIMEZONE: "Asia/Shanghai"
     steps:
-    - name: Check out code
-      uses: actions/checkout@v2
+      - name: Check out smzdm-bot
+        uses: actions/checkout@v7
+        with:
+          repository: enwaiax/smzdm-bot
+          ref: d495602b872d3b1aecb46cfbd51d3a869cbe30ea
+          persist-credentials: false
 
-    - name: Setup Go
-      uses: actions/setup-go@v2
-      with:
-        go-version: 1.19        
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
 
-    - name: Checkin
-      env:
-        GO111MODULE: "on"
-        SMZDM_COOKIE: ${{ secrets.SMZDM_COOKIE }}
-        QMSGKEY: ${{ secrets.QMSGKEY }}
-      run: go build -o checkin checkin.go && ./checkin
+      - name: Install Python
+        run: uv python install
+
+      - name: Sync dependencies
+        run: uv sync --locked
+
+      - name: Check config
+        run: uv run smzdm-bot config
+
+      - name: Run checkin
+        run: uv run smzdm-bot run
